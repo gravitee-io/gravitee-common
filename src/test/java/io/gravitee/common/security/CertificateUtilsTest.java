@@ -19,6 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.gravitee.gateway.api.http.HttpHeaders;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -32,10 +36,15 @@ import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 
 /**
  * @author Guillaume LAMIRAND (guillaume.lamirand at graviteesource.com)
@@ -78,6 +87,62 @@ class CertificateUtilsTest {
         assertThat(certificateOptional).isNotEmpty();
         X509Certificate certificate = certificateOptional.get();
         assertThat(certificate).isEqualTo(clientX509Certificate);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("encodedCertificateHeaders")
+    void should_extract_certificate_from_encoded_header(String encoding, String headerValue) {
+        HttpHeaders httpHeaders = HttpHeaders.create();
+        httpHeaders.set(CLIENT_CERT_HEADER, headerValue);
+        Optional<X509Certificate> certificateOptional = CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER);
+
+        assertThat(certificateOptional).contains(clientX509Certificate);
+    }
+
+    static Stream<Arguments> encodedCertificateHeaders() throws URISyntaxException, IOException {
+        String leaf = readResource("/client.crt");
+        String chain = leaf + "\n" + readResource("/keystores/ca.pem");
+        return Stream.of(
+            Arguments.of("unencoded plus", encodeWithSafePlusEqualsSlash(leaf)),
+            Arguments.of("chain with unencoded plus", encodeWithSafePlusEqualsSlash(chain)),
+            Arguments.of("tab separated", URLEncoder.encode(leaf.replace("\n", "\t"), StandardCharsets.UTF_8)),
+            Arguments.of("crlf line endings", URLEncoder.encode(leaf.replace("\n", "\r\n"), StandardCharsets.UTF_8)),
+            Arguments.of("percent encoded", URLEncoder.encode(leaf, StandardCharsets.UTF_8).replace("+", "%20"))
+        );
+    }
+
+    @Test
+    void should_keep_plus_unencoded_in_aws_alb_style_header() {
+        assertThat(encodeWithSafePlusEqualsSlash(clientCertificate)).contains("+").doesNotContain("%2B");
+    }
+
+    @Test
+    void should_extract_non_encoded_certificate_preceded_by_text_from_header() {
+        HttpHeaders httpHeaders = HttpHeaders.create();
+        httpHeaders.set(CLIENT_CERT_HEADER, "Bag Attributes: 100% client\n" + clientCertificate);
+        Optional<X509Certificate> certificateOptional = CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER);
+
+        assertThat(certificateOptional).contains(clientX509Certificate);
+    }
+
+    @Test
+    void should_log_both_decoding_errors_when_certificate_cannot_be_parsed() {
+        Logger logger = (Logger) LoggerFactory.getLogger(CertificateUtils.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+        try {
+            HttpHeaders httpHeaders = HttpHeaders.create();
+            httpHeaders.set(CLIENT_CERT_HEADER, "This+is+not+a+valid+certificate");
+
+            assertThat(CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER)).isEmpty();
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+        assertThat(appender.list).singleElement().satisfies(event -> assertThat(event.getThrowableProxy().getSuppressed()).hasSize(1));
     }
 
     @Test
@@ -146,5 +211,21 @@ class CertificateUtilsTest {
     void should_generate_valid_thumbprint() {
         String thumbprint = CertificateUtils.generateThumbprint(clientX509Certificate, "SHA-256");
         assertThat(thumbprint).isEqualTo(CLIENT_CERT_THUMBPRINT);
+    }
+
+    private static String readResource(String name) throws URISyntaxException, IOException {
+        return Files.readString(Paths.get(CertificateUtilsTest.class.getResource(name).toURI()));
+    }
+
+    /**
+     * URL-encodes the PEM the way AWS Application Load Balancers forward it: spaces become %20 and '+', '=' and '/' are kept as is.
+     */
+    private static String encodeWithSafePlusEqualsSlash(String pem) {
+        return URLEncoder
+            .encode(pem, StandardCharsets.UTF_8)
+            .replace("+", "%20")
+            .replace("%2B", "+")
+            .replace("%3D", "=")
+            .replace("%2F", "/");
     }
 }

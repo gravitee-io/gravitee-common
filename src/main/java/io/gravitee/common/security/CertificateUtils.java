@@ -22,8 +22,10 @@ import java.net.URLDecoder;
 import java.nio.charset.Charset;
 import java.security.MessageDigest;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.Base64;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLSession;
@@ -56,21 +58,7 @@ public class CertificateUtils {
 
         if (certHeaderValue != null) {
             try {
-                boolean hasFlattenedCertBody = isBase64FlattenedCertBody(certHeaderValue);
-
-                if (!certHeaderValue.contains("\n") && !hasFlattenedCertBody) {
-                    certHeaderValue = URLDecoder.decode(certHeaderValue, Charset.defaultCharset());
-                }
-                certHeaderValue = certHeaderValue.replaceAll("\t", "\n");
-                CertificateFactory certificateFactory = CertificateFactory.getInstance("X.509");
-
-                byte[] byteInput = certHeaderValue.getBytes();
-                if (hasFlattenedCertBody) {
-                    byteInput = java.util.Base64.getDecoder().decode(certHeaderValue);
-                }
-
-                certificate =
-                    Optional.ofNullable((X509Certificate) certificateFactory.generateCertificate(new ByteArrayInputStream(byteInput)));
+                certificate = Optional.ofNullable(parseCertificate(certHeaderValue));
             } catch (Exception e) {
                 log.debug("Unable to retrieve peer certificate from request header '{}'", certHeader, e);
             }
@@ -79,6 +67,35 @@ public class CertificateUtils {
         }
 
         return certificate;
+    }
+
+    private static X509Certificate parseCertificate(String certHeaderValue) throws CertificateException {
+        if (isBase64FlattenedCertBody(certHeaderValue)) {
+            return generateCertificate(Base64.getDecoder().decode(certHeaderValue));
+        }
+        if (certHeaderValue.contains("\n")) {
+            return generatePemCertificate(certHeaderValue);
+        }
+        try {
+            return generatePemCertificate(URLDecoder.decode(certHeaderValue, Charset.defaultCharset()));
+        } catch (CertificateException formDecodingError) {
+            // Percent-encoded with '+' left as is (e.g. AWS Application Load Balancer): form decoding turned '+' into spaces.
+            try {
+                return generatePemCertificate(URLDecoder.decode(certHeaderValue.replace("+", "%2B"), Charset.defaultCharset()));
+            } catch (CertificateException e) {
+                e.addSuppressed(formDecodingError);
+                throw e;
+            }
+        }
+    }
+
+    private static X509Certificate generatePemCertificate(String pem) throws CertificateException {
+        return generateCertificate(pem.replace('\t', '\n').getBytes());
+    }
+
+    private static X509Certificate generateCertificate(byte[] certificate) throws CertificateException {
+        CertificateFactory certificateFactory = CertificateFactory.getInstance("X.509");
+        return (X509Certificate) certificateFactory.generateCertificate(new ByteArrayInputStream(certificate));
     }
 
     /**

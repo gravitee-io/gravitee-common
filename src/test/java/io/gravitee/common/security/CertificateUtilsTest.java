@@ -48,6 +48,7 @@ class CertificateUtilsTest {
     private String clientCertificate;
     private X509Certificate clientX509Certificate;
     private String rawBase64Certificate;
+    private String caCertificate;
 
     @BeforeEach
     public void beforeEach() throws URISyntaxException, IOException, CertificateException {
@@ -59,6 +60,7 @@ class CertificateUtilsTest {
 
         rawBase64Certificate =
             Files.readString(Paths.get(CertificateUtilsTest.class.getResource("/expected_flatten_b64_body.txt").toURI()));
+        caCertificate = Files.readString(Paths.get(CertificateUtilsTest.class.getResource("/keystores/ca.pem").toURI()));
     }
 
     @Test
@@ -78,6 +80,51 @@ class CertificateUtilsTest {
         assertThat(certificateOptional).isNotEmpty();
         X509Certificate certificate = certificateOptional.get();
         assertThat(certificate).isEqualTo(clientX509Certificate);
+    }
+
+    @Test
+    void should_extract_encoded_certificate_with_unencoded_plus_from_header() {
+        HttpHeaders httpHeaders = HttpHeaders.create();
+        httpHeaders.set(CLIENT_CERT_HEADER, encodeWithSafePlusEqualsSlash(clientCertificate));
+        Optional<X509Certificate> certificateOptional = CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER);
+
+        assertThat(certificateOptional).contains(clientX509Certificate);
+    }
+
+    @Test
+    void should_extract_first_certificate_of_encoded_chain_with_unencoded_plus_from_header() {
+        HttpHeaders httpHeaders = HttpHeaders.create();
+        httpHeaders.set(CLIENT_CERT_HEADER, encodeWithSafePlusEqualsSlash(clientCertificate + "\n" + caCertificate));
+        Optional<X509Certificate> certificateOptional = CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER);
+
+        assertThat(certificateOptional).contains(clientX509Certificate);
+    }
+
+    @Test
+    void should_extract_encoded_tab_separated_certificate_from_header() {
+        HttpHeaders httpHeaders = HttpHeaders.create();
+        httpHeaders.set(CLIENT_CERT_HEADER, URLEncoder.encode(clientCertificate.replace("\n", "\t"), StandardCharsets.UTF_8));
+        Optional<X509Certificate> certificateOptional = CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER);
+
+        assertThat(certificateOptional).contains(clientX509Certificate);
+    }
+
+    @Test
+    void should_extract_encoded_certificate_with_crlf_line_endings_from_header() {
+        HttpHeaders httpHeaders = HttpHeaders.create();
+        httpHeaders.set(CLIENT_CERT_HEADER, URLEncoder.encode(clientCertificate.replace("\n", "\r\n"), StandardCharsets.UTF_8));
+        Optional<X509Certificate> certificateOptional = CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER);
+
+        assertThat(certificateOptional).contains(clientX509Certificate);
+    }
+
+    @Test
+    void should_extract_percent_encoded_certificate_from_header() {
+        HttpHeaders httpHeaders = HttpHeaders.create();
+        httpHeaders.set(CLIENT_CERT_HEADER, URLEncoder.encode(clientCertificate, StandardCharsets.UTF_8).replace("+", "%20"));
+        Optional<X509Certificate> certificateOptional = CertificateUtils.extractCertificate(httpHeaders, CLIENT_CERT_HEADER);
+
+        assertThat(certificateOptional).contains(clientX509Certificate);
     }
 
     @Test
@@ -146,5 +193,17 @@ class CertificateUtilsTest {
     void should_generate_valid_thumbprint() {
         String thumbprint = CertificateUtils.generateThumbprint(clientX509Certificate, "SHA-256");
         assertThat(thumbprint).isEqualTo(CLIENT_CERT_THUMBPRINT);
+    }
+
+    /**
+     * URL-encodes the PEM the way AWS Application Load Balancers forward it: spaces become %20 and '+', '=' and '/' are kept as is.
+     */
+    private static String encodeWithSafePlusEqualsSlash(String pem) {
+        return URLEncoder
+            .encode(pem, StandardCharsets.UTF_8)
+            .replace("+", "%20")
+            .replace("%2B", "+")
+            .replace("%3D", "=")
+            .replace("%2F", "/");
     }
 }

@@ -46,6 +46,7 @@ import org.bouncycastle.asn1.x500.RDN;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x500.style.IETFUtils;
+import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
@@ -407,7 +408,11 @@ public class KeyStoreUtils {
      * @return the private key or an {@link IllegalArgumentException} if the private key cannot be read or has not been found.
      */
     public static PrivateKey loadPemPrivateKey(String pem) throws IOException {
-        final JcaPEMKeyConverter converter = new JcaPEMKeyConverter().setProvider(bouncyCastleProvider());
+        // BC names EC private keys "ECDSA" but certificate public keys "EC", and KeyStore.PrivateKeyEntry
+        // rejects a key whose algorithm name differs from the certificate's.
+        final JcaPEMKeyConverter converter = new JcaPEMKeyConverter()
+            .setProvider(bouncyCastleProvider())
+            .setAlgorithmMapping(X9ObjectIdentifiers.id_ecPublicKey, "EC");
         PemReader pemReader = new PemReader(new StringReader(pem));
 
         try (PEMParser pemParser = new PEMParser(pemReader)) {

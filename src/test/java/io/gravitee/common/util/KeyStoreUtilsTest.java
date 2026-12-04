@@ -132,6 +132,28 @@ public class KeyStoreUtilsTest {
         }
 
         @Test
+        public void should_init_from_ec_certificate_and_pkcs8_key_paths() throws Exception {
+            final KeyStore keyStore = KeyStoreUtils.initFromPems(
+                List.of(getPath("ec-localhost.cer")),
+                List.of(getPath("ec-localhost.key")),
+                "secret"
+            );
+
+            assertThat(keyStore.isKeyEntry(DEFAULT_ALIAS + "-0")).isTrue();
+            assertThat(keyStore.getKey(DEFAULT_ALIAS + "-0", "secret".toCharArray()).getAlgorithm()).isEqualTo("EC");
+        }
+
+        @Test
+        public void should_init_from_ec_certificate_and_sec1_key_content() throws Exception {
+            final String certPem = readContent("ec-localhost.cer", false);
+            final String pkPem = readContent("ec-localhost-sec1.key", false);
+            final KeyStore keyStore = KeyStoreUtils.initFromPem(certPem, pkPem, "secret", null);
+
+            assertThat(keyStore.isKeyEntry(DEFAULT_ALIAS)).isTrue();
+            assertThat(keyStore.getKey(DEFAULT_ALIAS, "secret".toCharArray()).getAlgorithm()).isEqualTo("EC");
+        }
+
+        @Test
         public void should_init_from_certificate_content() throws IOException, KeyStoreException {
             final String certPem = readContent("localhost.cer", false);
             final KeyStore keyStore = KeyStoreUtils.initFromPemCertificate(certPem, "secret", null);

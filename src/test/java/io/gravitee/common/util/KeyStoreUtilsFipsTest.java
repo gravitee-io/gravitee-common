@@ -21,6 +21,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.security.KeyStore;
 import java.security.Security;
+import java.util.List;
+import java.util.Objects;
 import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider;
 import org.junit.jupiter.api.Test;
 
@@ -56,5 +58,21 @@ public class KeyStoreUtilsFipsTest {
 
         assertThat(reloaded.getCertificate(KeyStoreUtils.DEFAULT_ALIAS)).isNotNull();
         assertThat(reloaded.getKey(KeyStoreUtils.DEFAULT_ALIAS, "secret".toCharArray())).isNotNull();
+    }
+
+    @Test
+    public void should_init_from_ec_certificate_and_key_pems() throws Exception {
+        final KeyStore keyStore = KeyStoreUtils.initFromPems(
+            List.of(getPath("ec-localhost.cer")),
+            List.of(getPath("ec-localhost.key")),
+            "secret"
+        );
+
+        assertThat(keyStore.isKeyEntry(KeyStoreUtils.DEFAULT_ALIAS + "-0")).isTrue();
+        assertThat(keyStore.getKey(KeyStoreUtils.DEFAULT_ALIAS + "-0", "secret".toCharArray()).getAlgorithm()).isEqualTo("EC");
+    }
+
+    private String getPath(String resource) {
+        return Objects.requireNonNull(this.getClass().getResource("/keystores/" + resource)).getPath();
     }
 }

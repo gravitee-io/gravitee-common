@@ -1,3 +1,10 @@
+## [5.3.1](https://github.com/gravitee-io/gravitee-common/compare/5.3.0...5.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **keystore:** load EC private keys from PEM ([391f6c4](https://github.com/gravitee-io/gravitee-common/commit/391f6c4d4ddfacb0f90e43da0e7fa6597f13c5cd))
+
 # [5.3.0](https://github.com/gravitee-io/gravitee-common/compare/5.2.2...5.3.0) (2026-11-20)
 
 

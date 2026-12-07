@@ -1,3 +1,10 @@
+## [5.3.2](https://github.com/gravitee-io/gravitee-common/compare/5.3.1...5.3.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **certificate:** parse client certificate headers that keep '+' unencoded ([0070c8f](https://github.com/gravitee-io/gravitee-common/commit/0070c8f7ec94dee5abf61d216ec26a8a620fd0f3))
+
 ## [5.3.1](https://github.com/gravitee-io/gravitee-common/compare/5.3.0...5.3.1) (2026-12-04)
 
 

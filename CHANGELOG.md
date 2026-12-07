@@ -1,3 +1,10 @@
+## [4.9.4](https://github.com/gravitee-io/gravitee-common/compare/4.9.3...4.9.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* **certificate:** parse client certificate headers that keep '+' unencoded ([59424af](https://github.com/gravitee-io/gravitee-common/commit/59424afc0128ede6097988cc6759f3b0dec8eca9))
+
 ## [4.9.3](https://github.com/gravitee-io/gravitee-common/compare/4.9.2...4.9.3) (2026-10-22)
 
 

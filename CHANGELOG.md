@@ -1,3 +1,18 @@
+# [6.0.0](https://github.com/gravitee-io/gravitee-common/compare/5.3.3...6.0.0) (2026-12-17)
+
+
+* feat!: remove FreeMarkerComponent and the freemarker dependency ([a49258b](https://github.com/gravitee-io/gravitee-common/commit/a49258be9fbb865ee109fb3e66cfcbc252d2f3a3))
+
+
+### BREAKING CHANGES
+
+* io.gravitee.common.templating.FreeMarkerComponent is removed
+and org.freemarker:freemarker is no longer a transitive dependency. Use
+io.gravitee.apim.reporter.common.templating.FreeMarkerComponent, or declare
+freemarker directly.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
 ## [5.3.3](https://github.com/gravitee-io/gravitee-common/compare/5.3.2...5.3.3) (2026-12-17)
 
 

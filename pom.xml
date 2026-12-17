@@ -40,7 +40,7 @@
         <bcpkix-fips.version>2.1.13</bcpkix-fips.version>
         <bcutil-fips.version>2.1.8</bcutil-fips.version>
         <nimbus-jose-jwt.version>9.48</nimbus-jose-jwt.version>
-        <gravitee-gateway-api.version>6.4.0</gravitee-gateway-api.version>
+        <gravitee-gateway-api.version>7.4.0</gravitee-gateway-api.version>
         <awaitability.version>4.3.0</awaitability.version>
         <jmh-core.version>1.37</jmh-core.version>
     </properties>

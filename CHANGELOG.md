@@ -1,3 +1,10 @@
+## [5.3.3](https://github.com/gravitee-io/gravitee-common/compare/5.3.2...5.3.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** bump freemarker to 2.3.35 ([fdd9cd4](https://github.com/gravitee-io/gravitee-common/commit/fdd9cd49d44b8704bc048fba3d6ac03976c4bf1b))
+
 ## [5.3.2](https://github.com/gravitee-io/gravitee-common/compare/5.3.1...5.3.2) (2026-12-07)
 
 
